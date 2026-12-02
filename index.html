@@ -1,0 +1,266 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="description" content="A physics-based speech synthesiser (under 5 M parameters) speaking English, Javanese, Afrikaans and Yoruba, next to real recordings.">
+<style>html,body{margin:0}[hidden]{display:none!important}</style>
+<title>Physics TTS Language Sampler</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600&family=Noto+Sans:ital,wght@0,400;0,500;0,600;1,400&family=JetBrains+Mono:wght@400;500&display=swap">
+<style>
+/* Layout: one reading column; a sticky language bar; per language a fact strip, then sentence cards whose takes sit side by side (stack on phones). */
+:root {
+  --bg: #f4f6f5; --surface: #ffffff; --ink: #15201c; --muted: #5a6762; --line: #dce2df;
+  --accent: #0c7565; --accent-soft: #dcefe9; --ref: #5f6b67; --base: #a85b22; --wave: #c6d0cc;
+  --display: "Space Grotesk", "Segoe UI", system-ui, sans-serif;
+  --body: "Noto Sans", "Segoe UI", system-ui, sans-serif;
+  --mono: "JetBrains Mono", ui-monospace, Consolas, monospace;
+}
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
+  --bg: #0e1412; --surface: #161f1c; --ink: #e5ece9; --muted: #98a6a1; --line: #29342f;
+  --accent: #43c2aa; --accent-soft: #15352f; --ref: #a3aeaa; --base: #e39a62; --wave: #34423d; color-scheme: dark } }
+:root[data-theme="dark"] {
+  --bg: #0e1412; --surface: #161f1c; --ink: #e5ece9; --muted: #98a6a1; --line: #29342f;
+  --accent: #43c2aa; --accent-soft: #15352f; --ref: #a3aeaa; --base: #e39a62; --wave: #34423d; color-scheme: dark }
+* { box-sizing: border-box }
+body { background: var(--bg); color: var(--ink); font: 15px/1.6 var(--body); }
+.wrap { max-width: 860px; margin: 0 auto; padding-block: 28px 64px;
+  padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); }
+header h1 { font: 600 clamp(1.7rem, 4.4vw, 2.4rem)/1.15 var(--display); margin: 0 0 10px; text-wrap: balance; letter-spacing: -0.01em }
+.lede { color: var(--muted); max-width: 64ch; margin: 0 }
+.lede b { color: var(--ink); font-weight: 600 }
+.stamp { font: 12px var(--mono); color: var(--muted); margin-top: 12px }
+body::before { content: ""; position: fixed; inset: 0 0 auto; height: env(safe-area-inset-top, 0px); z-index: 10; background: var(--bg) }
+nav { position: sticky; top: env(safe-area-inset-top, 0px); z-index: 5; background: var(--bg); margin-top: 22px; padding-block: 10px;
+  border-bottom: 1px solid var(--line); display: flex; flex-wrap: wrap; gap: 8px }
+nav a { font: 500 13px var(--display); color: var(--ink); text-decoration: none; border: 1px solid var(--line); background: var(--surface);
+  padding: 5px 12px; border-radius: 999px; display: inline-flex; gap: 8px; align-items: baseline }
+nav a span { font: 11px var(--mono); color: var(--muted) }
+nav a:hover { border-color: var(--accent) }
+a:focus-visible, button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px }
+.legend { display: flex; flex-wrap: wrap; gap: 6px 18px; font-size: 13px; color: var(--muted); margin-top: 16px }
+.legend i { display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 6px; vertical-align: -1px }
+section.lang { margin-top: 44px; scroll-margin-top: 70px }
+.lang-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 14px }
+.lang-head h2 { font: 600 1.5rem/1.2 var(--display); margin: 0 }
+.lang-head .native { color: var(--muted); font-style: italic }
+.lang-head .code { font: 12px var(--mono); color: var(--muted); border: 1px solid var(--line); padding: 1px 7px; border-radius: 4px }
+.what { margin: 8px 0 0; max-width: 66ch }
+.facts { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 1px; background: var(--line);
+  border: 1px solid var(--line); border-radius: 8px; overflow: hidden; margin-top: 14px }
+.fact { background: var(--surface); padding: 10px 12px; min-width: 0 }
+.fact .k { font: 500 11px var(--display); text-transform: uppercase; letter-spacing: 0.07em; color: var(--muted) }
+.fact .v { font: 500 1.05rem var(--mono); font-variant-numeric: tabular-nums; margin-top: 2px }
+.fact .v small { font-size: 12px; color: var(--muted); font-weight: 400 }
+.fact.ours .v { color: var(--accent) }
+.listen { font-size: 13.5px; color: var(--muted); margin: 10px 0 0; max-width: 70ch }
+.cards { display: grid; gap: 12px; margin-top: 16px }
+.card { background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 14px 16px 16px; min-width: 0 }
+.sent { font-size: 1.06rem; line-height: 1.55; margin: 0; overflow-wrap: anywhere; white-space: pre-line }
+.meta { font: 12px var(--mono); color: var(--muted); margin-top: 6px; display: flex; flex-wrap: wrap; gap: 4px 14px }
+.takes { display: grid; grid-template-columns: 1.4fr 1fr 1fr; gap: 10px; margin-top: 12px }
+.takes.two { grid-template-columns: 1.4fr 1fr }
+.takes.one { grid-template-columns: 1fr }
+@media (max-width: 640px) { .takes, .takes.two { grid-template-columns: 1fr } }
+.take { display: grid; grid-template-columns: 38px 1fr; grid-template-rows: auto 34px; column-gap: 10px; align-items: center; min-width: 0 }
+.take .play { grid-row: 1 / span 2; width: 38px; height: 38px; border-radius: 50%; border: 1.5px solid currentColor; background: transparent;
+  color: var(--ref); cursor: pointer; display: grid; place-items: center; padding: 0 }
+.take .play svg { width: 14px; height: 14px; fill: currentColor }
+.take.ours .play { color: var(--accent); background: var(--accent-soft); border-color: var(--accent) }
+.take.base .play { color: var(--base) }
+.take .lbl { font: 500 12px var(--display); letter-spacing: 0.04em; color: var(--muted); display: flex; justify-content: space-between; gap: 8px; min-width: 0 }
+.take.ours .lbl { color: var(--accent) }
+.take .lbl .t { font: 11px var(--mono); font-variant-numeric: tabular-nums }
+.take canvas { width: 100%; height: 34px; display: block; cursor: pointer; min-width: 0 }
+.notes { margin-top: 56px; border-top: 1px solid var(--line); padding-top: 18px; font-size: 13.5px; color: var(--muted) }
+.notes h3 { font: 600 1rem var(--display); color: var(--ink); margin: 0 0 8px }
+.notes ul { margin: 0; padding-left: 18px; display: grid; gap: 6px; max-width: 74ch }
+@media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto } }
+html { scroll-behavior: smooth }
+</style>
+
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1>One physical vocal tract, four languages</h1>
+    <p class="lede">The best current version of the physics TTS in every language it speaks today. Every sound is made by the same kind of
+      model: a timing and articulation model drives a simulated vocal tract, and <b>all speech passes through that tube</b>. Each system has
+      <b>under 5 million parameters</b>. Where a real recording or Meta's MMS-TTS exists for the same sentence, it sits next to ours.</p>
+    <div class="legend">
+      <span><i style="background:var(--accent)"></i>Ours (best current system)</span>
+      <span><i style="background:var(--ref)"></i>The speaker's real recording</span>
+      <span><i style="background:var(--base)"></i>MMS-TTS (Meta), the reference system</span>
+    </div>
+    <div class="stamp" id="stamp"></div>
+  </header>
+  <nav id="nav" aria-label="Languages"></nav>
+  <main id="main"></main>
+  <div class="notes">
+    <h3>How this page was put together</h3>
+    <ul id="notes"></ul>
+  </div>
+</div>
+
+<script>
+const DATA = {"en": {"items": [{"key": "en1", "text": "The train to the coast leaves at a quarter past nine, so we should pack tonight.", "ours": {"src": "audio/en1_ours.wav", "dur": 5.84}}, {"key": "en2", "text": "Could you tell me whether the library is open on Sunday afternoons?", "ours": {"src": "audio/en2_ours.wav", "dur": 4.4}}, {"key": "en3", "text": "She opened the old letter slowly, and a pressed flower fell onto the table.", "ours": {"src": "audio/en3_ours.wav", "dur": 5.38}}, {"key": "en4", "text": "Honestly, I didn't expect the experiment to work on the first try.", "ours": {"src": "audio/en4_ours.wav", "dur": 5.33}}, {"key": "en5", "text": "Rain had soaked the field, but the children kept playing until it got dark.", "ours": {"src": "audio/en5_ours.wav", "dur": 5.27}}, {"key": "en6", "text": "When the storm finally passed, the whole village came out to count the damage. A few roofs had lost their tiles, and the river had climbed almost to the bridge.\n\nStill, nobody was hurt. By evening the bakery had its lights on again, and the smell of fresh bread drifted down the street.", "ours": {"src": "audio/en6_ours.wav", "dur": 22.36}}]}, "env": {"summary": {"n": 560, "spk": 28, "ecapa": 0.701, "ecapa_real": 0.794, "wer": 8.28, "wer_real": 8.17}, "items": [{"key": "env1", "spk": "p231", "sex": "F", "f0": 178, "text": "We regret that they're brought in the first place.", "ecapa": 0.634, "ours": {"src": "audio/env1_ours.wav", "dur": 2.06}, "real": {"src": "audio/env1_real.wav", "dur": 2.6}}, {"key": "env2", "spk": "p239", "sex": "F", "f0": 190, "text": "It was launched in February last year.", "ecapa": 0.689, "ours": {"src": "audio/env2_ours.wav", "dur": 1.94}, "real": {"src": "audio/env2_real.wav", "dur": 2.59}}, {"key": "env3", "spk": "p277", "sex": "F", "f0": 200, "text": "Obviously, we were pretty close in a couple of games.", "ecapa": 0.695, "ours": {"src": "audio/env3_ours.wav", "dur": 3.08}, "real": {"src": "audio/env3_real.wav", "dur": 2.93}}, {"key": "env4", "spk": "p236", "sex": "F", "f0": 233, "text": "We used to keep our business rates.", "ecapa": 0.687, "ours": {"src": "audio/env4_ours.wav", "dur": 2.23}, "real": {"src": "audio/env4_real.wav", "dur": 2.52}}, {"key": "env5", "spk": "p254", "sex": "M", "f0": 80, "text": "Instead, he was informed to join the line of creditors.", "ecapa": 0.8, "ours": {"src": "audio/env5_ours.wav", "dur": 3.01}, "real": {"src": "audio/env5_real.wav", "dur": 2.88}}, {"key": "env6", "spk": "p270", "sex": "M", "f0": 102, "text": "This is a huge boost for my confidence.", "ecapa": 0.702, "ours": {"src": "audio/env6_ours.wav", "dur": 2.74}, "real": {"src": "audio/env6_real.wav", "dur": 2.6}}, {"key": "env7", "spk": "p259", "sex": "M", "f0": 117, "text": "It's easy to be negative about these things.)", "ecapa": 0.773, "ours": {"src": "audio/env7_ours.wav", "dur": 2.33}, "real": {"src": "audio/env7_real.wav", "dur": 2.86}}, {"key": "env8", "spk": "p273", "sex": "M", "f0": 145, "text": "After five weeks the vehicle will be sold at auction.", "ecapa": 0.708, "ours": {"src": "audio/env8_ours.wav", "dur": 2.36}, "real": {"src": "audio/env8_real.wav", "dur": 2.89}}]}, "af": {"summary": {"n": 135, "spk": 9, "ours": 16.2, "real": 6.56, "j2_or": 15.75}, "median_item_cer": 13.0, "items": [{"key": "af1", "f": "afr_6590_2088598868", "spk": "6590", "sex": "F", "text": "Die geoloë bepaal mooi hoe die lawa vloei en die gesteentes groei.", "cer": 13.0, "ours": {"src": "audio/af1_ours.wav", "dur": 4.71}, "real": {"src": "audio/af1_real.wav", "dur": 4.75}}, {"key": "af2", "f": "afr_8148_4539869595", "spk": "8148", "sex": "F", "text": "Koninginvervanging vind binne een van die korwe plaas.", "cer": 13.0, "ours": {"src": "audio/af2_ours.wav", "dur": 3.59}, "real": {"src": "audio/af2_real.wav", "dur": 3.71}}, {"key": "af3", "f": "afr_8963_3824001928", "spk": "8963", "sex": "F", "text": "Die afrigter het Harry Edge laat in die spel met Vuyisile Motaung vervang", "cer": 13.1, "ours": {"src": "audio/af3_ours.wav", "dur": 5.31}, "real": {"src": "audio/af3_real.wav", "dur": 5.4}}, {"key": "af4", "f": "afr_1919_5239882100", "spk": "1919", "sex": "F", "text": "Hy het dit self van die buigbare hout van 'n olienhoutboom gemaak.", "cer": 13.2, "ours": {"src": "audio/af4_ours.wav", "dur": 4.28}, "real": {"src": "audio/af4_real.wav", "dur": 4.32}}]}, "yo": {"summary": {"n": 144, "spk": 36, "ours": 20.07, "real": 4.64, "mms_tts": 9.06, "j2_or": 19.38}, "median_item_cer": 15.9, "items": [{"key": "yo1", "f": "yof_06136_00981963925", "spk": "yof_06136", "sex": "F", "text": "Àdùkẹ́ ń ta Mọ́sà ní àdúgbò kan ní Olúwọlé.", "cer": 15.6, "ours": {"src": "audio/yo1_ours.wav", "dur": 3.53}, "real": {"src": "audio/yo1_real.wav", "dur": 4.18}, "mms_tts": {"src": "audio/yo1_mmstts.wav", "dur": 3.3}}, {"key": "yo2", "f": "yof_03397_01157459252", "spk": "yof_03397", "sex": "F", "text": "Púpọ̀ nínú àwọn ọmọ Nàìjíríà ni wọ́n máa ń jẹ ìrẹsì.", "cer": 15.4, "ours": {"src": "audio/yo2_ours.wav", "dur": 3.12}, "real": {"src": "audio/yo2_real.wav", "dur": 4.01}, "mms_tts": {"src": "audio/yo2_mmstts.wav", "dur": 3.47}}, {"key": "yo3", "f": "yom_04310_01153510146", "spk": "yom_04310", "sex": "M", "text": "Kí ló dé ti àga yí fi dọ̀tí tó báyi?", "cer": 16.0, "ours": {"src": "audio/yo3_ours.wav", "dur": 3.07}, "real": {"src": "audio/yo3_real.wav", "dur": 3.24}, "mms_tts": {"src": "audio/yo3_mmstts.wav", "dur": 2.78}}, {"key": "yo4", "f": "yom_00295_01230133341", "spk": "yom_00295", "sex": "M", "text": "Àwọn ẹgbẹ́ agbábọ́ọ̀lù Nìjíríà ní àfojúsùn láti gba ife ẹ̀yẹ ti ilẹ̀ aláwọ̀ dúdú tó ń lọ lọ́wọ́.", "cer": 15.7, "ours": {"src": "audio/yo4_ours.wav", "dur": 7.45}, "real": {"src": "audio/yo4_real.wav", "dur": 8.45}, "mms_tts": {"src": "audio/yo4_mmstts.wav", "dur": 6.61}}]}, "jv": {"summary": {"n": 156, "spk": 39, "ours": 10.96, "real": 8.36, "mms_tts": 9.07}, "median_item_cer": 8.9, "items": [{"key": "jv1", "f": "jvf_02059_01494277136", "spk": "jvf_02059", "sex": "F", "text": "wektu kanggo nggarap ujian kurang limang menit meneh", "cer": 8.9, "ours": {"src": "audio/jv1_ours.wav", "dur": 3.67}, "real": {"src": "audio/jv1_real.wav", "dur": 3.91}, "mms_tts": {"src": "audio/jv1_mmstts.wav", "dur": 3.01}}, {"key": "jv2", "f": "jvf_09039_00990363546", "spk": "jvf_09039", "sex": "F", "text": "melaske ndelok situasi ning afganistan akeh mayit pating ngglepar ning ndalan", "cer": 9.0, "ours": {"src": "audio/jv2_ours.wav", "dur": 5.93}, "real": {"src": "audio/jv2_real.wav", "dur": 7.29}, "mms_tts": {"src": "audio/jv2_mmstts.wav", "dur": 5.23}}, {"key": "jv3", "f": "jvm_04175_01105023871", "spk": "jvm_04175", "sex": "M", "text": "way kambas kuwi apa sing kanggo gajah kae", "cer": 8.8, "ours": {"src": "audio/jv3_ours.wav", "dur": 3.16}, "real": {"src": "audio/jv3_real.wav", "dur": 3.67}, "mms_tts": {"src": "audio/jv3_mmstts.wav", "dur": 3.06}}, {"key": "jv4", "f": "jvm_03727_00415847233", "spk": "jvm_03727", "sex": "M", "text": "kali lan curug teng colorado sampun kecemar dening limbah pabrik", "cer": 9.1, "ours": {"src": "audio/jv4_ours.wav", "dur": 5.09}, "real": {"src": "audio/jv4_real.wav", "dur": 5.3}, "mms_tts": {"src": "audio/jv4_mmstts.wav", "dur": 4.74}}]}, "made": "02 Dec 2026 10:08"};
+const LANGS = [
+  { id: "en", name: "English", native: "", code: "eng",
+    what: "The deployed package, physics_tts 0.12.0 (LJ Speech voice). Everything comes from the text: words, timing, pauses, pitch and loudness. Output at 22.05 kHz.",
+    listen: "These sentences and the short two-paragraph story were written for this page, so no system has seen them.", facts: null },
+  { id: "env", name: "English voices", native: "", code: "eng",
+    what: "The speaker model (research version SX50, under 5 million parameters) reads from text in the voices of 28 VCTK speakers, at each speaker's own tempo. Here are eight of them, from the deepest to the highest voice among the women and among the men.",
+    listen: "Voice match is how close an automatic speaker checker (ECAPA) puts the voice to the speaker's own recordings: 1 would be identical, and the speakers' own real takes average 0.79. Listen for the voice more than the words." },
+  { id: "jv", name: "Javanese", native: "Basa Jawa", code: "jav",
+    what: "Model J1 with its own Javanese timing model, so it speaks straight from the text: timing, pauses and pitch are all generated. Same track processing as the English package.",
+    listen: "This is the most complete of the new languages; by the recogniser it is level with copy synthesis. The pitch is still flatter than real speakers (1.8 vs 2.4 semitones of spread).",
+    train: "6.5 h" },
+  { id: "af", name: "Afrikaans", native: "Afrikaans", code: "afr",
+    what: "Model J2. There is no Afrikaans timing model yet, so each sentence uses the timing of the real recording; everything else (vocal tract, pitch, voicing, loudness) is generated by the model.",
+    listen: "Afrikaans is the development language. Listen for consonants that blur together: the remaining errors are mostly how the vocal tract and loudness move together.",
+    train: "2.4 h" },
+  { id: "yo", name: "Yoruba", native: "Èdè Yorùbá", code: "yor",
+    what: "Model J2, again with the real recording's timing (no Yoruba timing model yet). Yoruba is tonal; the tone marks in the text drive the pitch.",
+    listen: "This is the weakest language so far: no tested phone checker works for Yoruba, so it has had no language-specific push. Compare the tones with the real speaker.",
+    train: "3.6 h" }
+];
+const fmt = (x) => (x == null ? "–" : x.toFixed(1));
+const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
+const PLAY = '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4 2.5v11l9-5.5z"/></svg>';
+const PAUSE = '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 2.5h3v11h-3zM9.5 2.5h3v11h-3z"/></svg>';
+
+const audio = new Audio(); audio.preload = "none";
+let current = null;
+const takes = [];
+function css(name) { return getComputedStyle(document.documentElement).getPropertyValue(name).trim(); }
+
+function draw(t) {
+  const c = t.canvas, w = c.clientWidth, h = c.clientHeight, dpr = window.devicePixelRatio || 1;
+  if (!w) return;
+  if (c.width !== Math.round(w * dpr)) { c.width = Math.round(w * dpr); c.height = Math.round(h * dpr); }
+  const g = c.getContext("2d"); g.setTransform(dpr, 0, 0, dpr, 0, 0); g.clearRect(0, 0, w, h);
+  const n = Math.max(24, Math.floor(w / 3)), mid = h / 2;
+  const frac = (current === t && audio.duration) ? audio.currentTime / audio.duration : 0;
+  const on = css(t.kind === "ours" ? "--accent" : t.kind === "base" ? "--base" : "--ref"), off = css("--wave");
+  for (let i = 0; i < n; i++) {
+    let a = 0.04;
+    if (t.peaks) { const p = t.peaks, j0 = Math.floor(i * p.length / n), j1 = Math.max(j0 + 1, Math.floor((i + 1) * p.length / n)); for (let j = j0; j < j1; j++) a = Math.max(a, p[j]); }
+    const bh = Math.max(1.5, a * (h - 4));
+    g.fillStyle = (i + 0.5) / n <= frac ? on : off; g.fillRect(i * (w / n) + 0.5, mid - bh / 2, Math.max(1, w / n - 1.2), bh);
+  }
+}
+
+async function loadPeaks(t) {
+  try {
+    const buf = await (await fetch(t.src)).arrayBuffer();
+    const Ctx = window.OfflineAudioContext || window.webkitOfflineAudioContext; const ctx = new Ctx(1, 2, 22050);
+    const ab = await new Promise((res, rej) => { const p = ctx.decodeAudioData(buf, res, rej); if (p && p.then) p.then(res, rej); });
+    const x = ab.getChannelData(0), N = 400, step = Math.max(1, Math.floor(x.length / N)), peaks = new Float32Array(N); let mx = 1e-6;
+    for (let i = 0; i < N; i++) { let m = 0; for (let j = i * step; j < Math.min(x.length, (i + 1) * step); j++) { const v = Math.abs(x[j]); if (v > m) m = v; } peaks[i] = m; mx = Math.max(mx, m); }
+    for (let i = 0; i < N; i++) peaks[i] = Math.pow(peaks[i] / mx, 0.8);
+    t.peaks = peaks;
+  } catch (e) { t.peaks = null; }
+  draw(t);
+}
+
+function setIcon(t, playing) { t.btn.innerHTML = playing ? PAUSE : PLAY; t.btn.setAttribute("aria-label", (playing ? "Pause " : "Play ") + t.label + ": " + t.ctx); }
+
+function toggle(t, seekFrac) {
+  if (current === t && !audio.paused && seekFrac == null) { audio.pause(); return; }
+  if (current !== t) {
+    if (current) { setIcon(current, false); const old = current; current = null; draw(old); }
+    current = t; audio.src = t.src;
+  }
+  const go = () => { if (seekFrac != null && audio.duration) audio.currentTime = seekFrac * audio.duration; audio.play().catch(() => {}); };
+  if (seekFrac != null && !audio.duration) audio.addEventListener("loadedmetadata", go, { once: true }); else go();
+}
+audio.addEventListener("play", () => { if (current) setIcon(current, true); tick(); });
+audio.addEventListener("pause", () => { if (current) { setIcon(current, false); draw(current); } });
+audio.addEventListener("ended", () => { if (current) { setIcon(current, false); audio.currentTime = 0; const t = current; draw(t); } });
+function tick() { if (!current || audio.paused) return; draw(current); requestAnimationFrame(tick); }
+
+function take(kind, label, a, ctx) {
+  const d = el("div", "take " + kind);
+  const btn = el("button", "play"); btn.type = "button";
+  const lbl = el("div", "lbl"); lbl.append(el("span", null, label), el("span", "t", a.dur.toFixed(1) + " s"));
+  const canvas = el("canvas"); canvas.setAttribute("aria-hidden", "true");
+  d.append(btn, lbl, canvas);
+  const t = { kind, label, ctx, src: a.src, btn, canvas, peaks: null }; takes.push(t); setIcon(t, false);
+  btn.addEventListener("click", () => toggle(t));
+  canvas.addEventListener("click", (ev) => { const r = canvas.getBoundingClientRect(); toggle(t, Math.min(0.999, Math.max(0, (ev.clientX - r.left) / r.width))); });
+  return d;
+}
+
+function fact(k, v, unit, cls) {
+  const f = el("div", "fact" + (cls ? " " + cls : "")); f.append(el("div", "k", k));
+  const vv = el("div", "v", v); if (unit) { vv.append(" "); vv.append(el("small", null, unit)); } f.append(vv); return f;
+}
+
+function render() {
+  if (!DATA) { document.getElementById("main").textContent = "No data was packed into this page."; return; }
+  document.getElementById("stamp").textContent = "Built " + DATA.made + " · English (9 voices), Javanese, Afrikaans, Yoruba";
+  const nav = document.getElementById("nav"), main = document.getElementById("main");
+  for (const L of LANGS) {
+    const D = DATA[L.id]; if (!D) continue;
+    const a = el("a"); a.href = "#" + L.id; a.append(L.name + " "); a.append(el("span", null, L.code)); nav.append(a);
+    const s = el("section", "lang"); s.id = L.id;
+    const h = el("div", "lang-head"); h.append(el("h2", null, L.name)); if (L.native && L.native !== L.name) h.append(el("span", "native", L.native)); h.append(el("span", "code", L.code));
+    s.append(h, el("p", "what", L.what));
+    if (D.summary && D.summary.ecapa != null) {
+      const S = D.summary, f = el("div", "facts");
+      f.append(fact("Ours · voice match", S.ecapa.toFixed(3), "", "ours"), fact("Real recording", S.ecapa_real.toFixed(3), ""),
+        fact("Word error · ours", fmt(S.wer), "%"), fact("Word error · real", fmt(S.wer_real), "%"), fact("Test sentences", String(S.n), S.spk + " speakers"));
+      s.append(f, el("p", "listen", L.listen + " Word error is measured by speech recognisers (wav2vec 2.0 and HuBERT) on " + S.n + " test sentences."));
+    } else if (D.summary) {
+      const S = D.summary, f = el("div", "facts");
+      f.append(fact("Ours · char. error", fmt(S.ours), "%", "ours"), fact("Real recording", fmt(S.real), "%"));
+      if (S.mms_tts != null) f.append(fact("MMS-TTS (Meta)", fmt(S.mms_tts), "%"));
+      f.append(fact("Training speech", L.train, ""), fact("Test sentences", String(S.n), S.spk + " speakers"));
+      s.append(f);
+      s.append(el("p", "listen", "Character error = how much of the text Meta's MMS speech recogniser gets wrong when it listens (lower is better), on " + S.n +
+        " held-out sentences. " + L.listen));
+    } else s.append(el("p", "listen", L.listen));
+    const cards = el("div", "cards");
+    for (const it of D.items) {
+      const c = el("article", "card"); const lang = L.id;
+      const p = el("p", "sent", it.text); p.lang = lang === "env" ? "en" : lang; c.append(p);
+      const ctx = L.name + " sentence " + it.key.replace(/\D/g, "");
+      if (it.spk) {
+        const m = el("div", "meta"); m.append(el("span", null, "speaker " + it.spk), el("span", null, it.sex === "F" ? "woman" : "man"));
+        if (it.ecapa != null) m.append(el("span", null, "mean pitch " + it.f0 + " Hz"), el("span", null, "voice match " + it.ecapa.toFixed(2)));
+        else m.append(el("span", null, "ours: " + it.cer.toFixed(1) + " % char. error"));
+        c.append(m);
+      }
+      const n = 1 + (it.real ? 1 : 0) + (it.mms_tts ? 1 : 0);
+      const row = el("div", "takes" + (n === 1 ? " one" : n === 2 ? " two" : ""));
+      row.append(take("ours", "Ours", it.ours, ctx));
+      if (it.real) row.append(take("real", "Real", it.real, ctx));
+      if (it.mms_tts) row.append(take("base", "MMS-TTS", it.mms_tts, ctx));
+      c.append(row); cards.append(c);
+    }
+    s.append(cards); main.append(s);
+  }
+  const notes = [
+    "Sentences for Javanese, Afrikaans and Yoruba were picked by a fixed rule before listening: held-out DEV sentences of 3 to 9 seconds, one per speaker, whose error is closest to the language's median. They are typical, not the best. Yoruba and Javanese have two women and two men; the Afrikaans corpus is all women.",
+    "The speakers were in training, but these sentences were not. The real recordings are the speakers' own takes of the same sentence (16 kHz copies, the rate our new-language renders use).",
+    "Every clip is loudness-matched to −23 LUFS.",
+    "Javanese is the only new language that speaks fully from text. Afrikaans and Yoruba borrow the real recording's timing until they get their own timing models; their vocal tract, pitch, voicing and loudness are generated.",
+    "English voices were picked by a fixed rule too: per sex, the speakers at the lowest, one-third, two-thirds and highest mean pitch, each with the test sentence (2.5 to 8 seconds) at that speaker's median voice match. The speaker model is a research version, not yet part of the English package.",
+    "Spanish and Bengali were only tried zero-shot in October and never trained, so they are not on this page.",
+    "Recordings and sentences: LJ Speech (public domain); VCTK (Centre for Speech Technology Research, University of Edinburgh, CC BY 4.0); OpenSLR 32 (Afrikaans), 41 (Javanese) and 86 (Yoruba) from Google (CC BY-SA 4.0). MMS-TTS clips come from Meta's facebook/mms-tts models (CC BY-NC 4.0).",
+    "Afrikaans and Yoruba use the same track processing as the English package (crisper articulation, livelier loudness, sharper formants). It makes them sound clearer but costs about half a point of character error: Afrikaans 15.8 → 16.2 %, Yoruba 19.4 → 20.1 %.",
+    "Numbers on this page are DEV measurements, not a fresh test. Javanese: phase1081 (J1, from text). Afrikaans / Yoruba: J2 with the deployed processing, scored for this page on every evaluated DEV sentence."
+  ];
+  const ul = document.getElementById("notes"); for (const t of notes) ul.append(el("li", null, t));
+  requestAnimationFrame(() => takes.forEach(draw));
+  (async () => { for (const t of takes) await loadPeaks(t); })();
+}
+let rz; window.addEventListener("resize", () => { clearTimeout(rz); rz = setTimeout(() => takes.forEach(draw), 120); });
+window.matchMedia("(prefers-color-scheme: dark)").addEventListener("change", () => takes.forEach(draw));
+render();
+</script>
+
+</body>
+</html>
