@@ -1,0 +1,14 @@
+{
+  "detector": {
+    "ignoreRules": [],
+    "ignoreFiles": [],
+    "ignoreValues": [
+      {
+        "rule": "overused-font",
+        "value": "space grotesk",
+        "createdAt": "2026-12-02T04:56:33.070Z",
+        "reason": "Claude: the Artifact tool's own page guidance names Space Grotesk as the heading default; a utilitarian listening page, not a brand identity"
+      }
+    ]
+  }
+}
